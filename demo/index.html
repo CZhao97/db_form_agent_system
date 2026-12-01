@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <title>DB-Curator | Interactive Scientific Curation Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-hero" id="top">
+    <nav class="topbar" aria-label="Demo navigation">
+      <a class="brand" href="#top" aria-label="DB-Curator home"><span>DB</span><strong>DB-Curator</strong></a>
+      <div class="nav-links">
+        <a href="#method">Method</a>
+        <a href="#demoLab">Try the demo</a>
+        <a href="#runViewer">Run viewer</a>
+        <a href="../README.md">Repository</a>
+      </div>
+      <label class="upload-button">Load run JSON<input id="jsonUpload" type="file" accept="application/json,.json" /></label>
+    </nav>
+
+    <section class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Predicate-grounded scientific database construction</p>
+        <h1>From open-ended scientific questions to auditable database entries.</h1>
+        <p class="lede">DB-Curator builds a topic-conditioned literature set, discovers candidate compounds, and verifies each entry against user-defined predicates before release.</p>
+        <div class="hero-actions">
+          <a class="primary-link" href="#demoLab">Run demo pipeline</a>
+          <a class="secondary-link" href="#method">See how it works</a>
+        </div>
+        <p class="truth-note">This web demo is intentionally lightweight. It demonstrates the control flow and interaction model in the browser; production runs use LLM agents, literature APIs, local full-text corpora, chemical grounding, and provenance checks.</p>
+      </div>
+      <aside class="concept-card" aria-label="Core DB-Curator concept">
+        <p class="eyebrow">Core idea</p>
+        <h2>Dynamic literature construction + predicate-state verification</h2>
+        <p>Instead of asking an LLM to simply list plausible compounds, DB-Curator treats every candidate as an evidence contract: required predicates must be supported, exclusion predicates must not be triggered, and unresolved predicates drive follow-up retrieval.</p>
+        <div class="state-chips" aria-label="Predicate states">
+          <span>Supported</span><span>Unresolved</span><span>Explicit negative</span><span>Evidence-limited</span>
+        </div>
+      </aside>
+    </section>
+  </header>
+
+  <main>
+    <section class="story-strip" id="method" aria-label="Method overview">
+      <article>
+        <span class="step-index">01</span>
+        <h3>Clarify the database scope</h3>
+        <p>The user request is converted into a machine-actionable rubric with mandatory inclusion criteria and exclusion rules.</p>
+      </article>
+      <article>
+        <span class="step-index">02</span>
+        <h3>Construct literature dynamically</h3>
+        <p>Broad topic searches, inspected results, candidate identities, and critique feedback all add evidence to the working corpus.</p>
+      </article>
+      <article>
+        <span class="step-index">03</span>
+        <h3>Discover and ground candidates</h3>
+        <p>Chemical mentions are normalized, ranked, and filtered before expensive entry-level verification.</p>
+      </article>
+      <article>
+        <span class="step-index">04</span>
+        <h3>Verify before release</h3>
+        <p>A Researcher-Critique loop checks candidate claims against paper context and leaves weak cases evidence-limited.</p>
+      </article>
+    </section>
+
+    <section class="results-panel panel" aria-label="Reported paper results">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Reported benchmark results</p>
+          <h2>Evidence grounding is the bottleneck DB-Curator is built to solve.</h2>
+        </div>
+        <span class="context-badge">Manuscript results · not browser toy output</span>
+      </div>
+      <div class="result-grid">
+        <article><strong>1,887</strong><span>candidate rows tested across five controlled curation benchmarks</span></article>
+        <article><strong>977</strong><span>entries assigned Confirmed labels by DB-Curator</span></article>
+        <article><strong>7,430 / 7,453</strong><span>cited primary-paper references with quote or local-context support</span></article>
+        <article><strong>68</strong><span>literature-supported compounds absent from benchmarks but accepted by human experts</span></article>
+      </div>
+      <div class="baseline-panel" aria-label="DB-Curator versus zero-shot baseline comparison">
+        <div class="baseline-head"><span>Metric</span><span>DB-Curator</span><span>Zero-shot baseline</span></div>
+        <div><span>Fixed-cohort supported references</span><strong>2,166 / 2,166</strong><strong>11 / 257</strong></div>
+        <div><span>Benchmark-scale Confirmed labels</span><strong>977 / 1,887</strong><strong>375 / 1,887</strong></div>
+        <div><span>Benchmark-scale supported references</span><strong>7,430 / 7,453</strong><strong>6 / 2,291</strong></div>
+        <div><span>Out-of-benchmark accepted entries</span><strong>68</strong><strong>not assessed as release-ready</strong></div>
+      </div>
+      <p class="panel-note">These values summarize the manuscript evaluation. The interactive lab below uses deterministic toy data so visitors can safely explore the pipeline without API keys or long-running jobs.</p>
+    </section>
+
+    <section class="panel lab-panel" id="demoLab">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Interactive toy demo</p>
+          <h2>Run workflow stages or the full curation loop.</h2>
+        </div>
+        <span class="lab-badge" id="backendStatus">Checking backend...</span>
+      </div>
+      <div class="lab-grid">
+        <div class="lab-input-card">
+          <label for="demoPrompt">Scientific curation request</label>
+          <textarea id="demoPrompt" rows="5">Form a database of disinfection byproducts supported by primary literature.</textarea>
+          <label for="demoAccessToken" class="access-label">Backend access code <span>optional unless the server requires it</span></label>
+          <input id="demoAccessToken" class="access-input" type="password" autocomplete="off" placeholder="Enter reviewer/demo access code" />
+          <div class="preset-row" aria-label="Toy input presets">
+            <button class="preset-chip" data-preset="dbp">DBP</button>
+            <button class="preset-chip" data-preset="blood">Blood exposome</button>
+            <button class="preset-chip" data-preset="microbial">Microbial NP</button>
+          </div>
+          <div class="lab-actions">
+            <button class="run-button" id="runFullPipeline">Run toy pipeline</button>
+            <button class="ghost-run" id="loadRealMiniRun">Load real mini-run</button>
+            <button class="ghost-run" id="resetLab">Reset</button>
+          </div>
+          <p class="lab-note">Recommended path: load the real mini-run, click the evidence-limited candidate, compare supported versus unresolved predicates, then inspect the Critique step.</p>
+        </div>
+        <div class="skill-board" id="skillBoard">
+          <button class="skill-card" data-skill="refine"><span>Stage 1</span><strong>Intent refinement</strong><small>Build a rubric from a vague request</small></button>
+          <button class="skill-card" data-skill="search"><span>Stage 2</span><strong>Dynamic literature construction</strong><small>Construct a paper set around the topic</small></button>
+          <button class="skill-card" data-skill="discover"><span>Stage 3</span><strong>Candidate discovery</strong><small>Extract, normalize and rank entities</small></button>
+          <button class="skill-card" data-skill="verify"><span>Stage 4</span><strong>Predicate-state verification</strong><small>Audit candidates against evidence</small></button>
+        </div>
+      </div>
+      <div class="lab-status-grid">
+        <div>
+          <div class="toy-mode-callout"><strong>Demo modes:</strong> simulation uses deterministic browser logic; real mini-run replays saved artifacts from a small DB-Curator run. Neither mode performs live literature search or LLM inference in the browser.</div>
+          <div class="lab-flow" id="labFlow"></div>
+        </div>
+        <pre class="lab-output" id="labOutput">Click a workflow stage or run the full pipeline.</pre>
+      </div>
+    </section>
+
+    <section class="run-viewer" id="runViewer">
+      <div class="section-heading viewer-heading">
+        <div>
+          <p class="eyebrow">Demo result viewer</p>
+          <h2>Inspect a sample run or upload your own exported JSON.</h2>
+        </div>
+        <div class="viewer-actions"><span class="context-badge">Values below describe the loaded run only</span><button class="download-button" id="downloadRun">Download current run JSON</button></div>
+      </div>
+      <section class="loaded-run panel">
+        <div class="loaded-grid">
+          <div class="request-card"><span>User request</span><strong id="userRequest">Loading...</strong><p id="runNotice" class="mini-note"></p></div>
+          <div class="definition-card"><p class="eyebrow">Refined topic definition</p><p id="refinedDefinition"></p></div>
+        </div>
+        <div class="artifact-grid">
+          <article><p class="eyebrow">Inclusion predicates</p><div id="mandatoryPredicates" class="chip-list"></div></article>
+          <article><p class="eyebrow">Exclusion predicates</p><div id="exclusionPredicates" class="chip-list"></div></article>
+        </div>
+        <div class="metrics-strip" id="metricsStrip" aria-label="Loaded run summary metrics"></div>
+        <div class="funnel-panel" id="candidateFunnel" aria-label="Candidate funnel"></div>
+      </section>
+
+      <section class="panel stage-panel">
+        <div class="section-heading"><div><p class="eyebrow">Run state</p><h2>From request to verified rows</h2></div></div>
+        <div class="stage-track" id="stageTrack"></div>
+      </section>
+
+      <section class="workspace">
+        <aside class="candidate-pane panel">
+          <div class="section-heading compact"><p class="eyebrow">Candidate queue</p><h2>Inspect entries</h2></div>
+          <div class="controls">
+            <input id="candidateSearch" type="search" placeholder="Search candidate or synonym" />
+            <select id="labelFilter" aria-label="Filter by label">
+              <option value="all">All labels</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Insufficient Direct Evidence">Evidence-limited</option>
+              <option value="Explicit Negative Evidence">Explicit negative</option>
+            </select>
+          </div>
+          <div class="candidate-list" id="candidateList"></div>
+        </aside>
+        <section class="detail-pane">
+          <article class="panel candidate-detail" id="candidateDetail"></article>
+          <article class="panel why-panel" id="whyPanel"></article>
+          <div class="detail-grid">
+            <article class="panel"><div class="section-heading compact"><p class="eyebrow">Rubric state</p><h2>Predicate audit</h2></div><div id="rubricMatrix" class="rubric-matrix"></div></article>
+            <article class="panel"><div class="section-heading compact"><p class="eyebrow">Evidence provenance</p><h2>Cited support</h2></div><div class="quality-legend"><span><b class="dot direct-dot"></b>Direct</span><span><b class="dot near-dot"></b>Near miss</span><span><b class="dot negative-dot"></b>Explicit negative</span></div><div id="evidenceCards" class="evidence-cards"></div></article>
+          </div>
+          <article class="panel final-json-panel"><div class="section-heading compact"><p class="eyebrow">Auditable output</p><h2>Final database-row JSON</h2></div><pre id="rowJson" class="row-json"></pre></article>
+        </section>
+      </section>
+      <section class="lower-grid">
+        <article class="panel literature-panel"><div class="section-heading compact"><p class="eyebrow">Dynamic literature set</p><h2>Papers used by the selected candidate</h2></div><div id="literatureMap" class="literature-map"></div></article>
+        <article class="panel timeline-panel"><div class="section-heading compact"><p class="eyebrow">Researcher-Critique loop</p><h2>Iteration trace</h2></div><div id="iterationTrace" class="timeline"></div></article>
+      </section>
+    </section>
+  </main>
+  <template id="emptyStateTemplate"><div class="empty-state"><strong>No matching candidates</strong><span>Adjust the filter or load another run JSON.</span></div></template>
+  <script src="app.js"></script>
+</body>
+</html>

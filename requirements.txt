@@ -1,0 +1,35 @@
+# Core orchestration, CLI, and LLM tooling
+langgraph>=0.2
+langchain>=0.3
+langchain-core>=0.3
+langchain-community>=0.3
+langchain-openai>=0.2
+langchain-text-splitters>=0.3
+pydantic>=2.0
+python-dotenv>=1.0
+
+# Online literature retrieval, parsing, and in-session vector indexing
+requests>=2.31
+urllib3>=2.0
+beautifulsoup4>=4.12
+biopython>=1.83
+pypdf>=4.0
+pdfminer.six>=20231228
+faiss-cpu>=1.8
+sentence-transformers>=2.7
+scikit-learn>=1.4
+rank-bm25>=0.2.2
+numpy>=1.26
+pandas>=2.1
+tqdm>=4.66
+
+# Chemical identity grounding
+pubchempy>=1.0.4
+rdkit>=2023.9
+
+# Optional extras (install via `pip install -e ".[ner,offline,demo,figures]"`):
+#   ner:     flair, torch, transformers, py2opsin
+#   pdf:     docling, opendataloader-pdf
+#   offline: lancedb, pyarrow, apsw
+#   demo:    fastapi, uvicorn
+#   figures: matplotlib, seaborn, openpyxl

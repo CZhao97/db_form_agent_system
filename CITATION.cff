@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use DB-Curator, please cite the associated manuscript and archived dataset."
+title: "DB-Curator: on-demand scientific database construction through rubric-guided deep research"
+authors:
+  - family-names: Zhao
+    given-names: Chen
+    affiliation: "The University of British Columbia"
+  - family-names: Liu
+    given-names: Botao
+    affiliation: "The University of British Columbia"
+  - family-names: Li
+    given-names: Xiaoxiao
+    affiliation: "The University of British Columbia"
+  - family-names: Huan
+    given-names: Tao
+    affiliation: "The University of British Columbia"
+year: 2026
+repository-code: "https://github.com/CZhao97/db_form_agent_system"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24126210"
+    description: "Archived benchmark datasets, constructed databases, audit records, and figure source data on Zenodo"
+license: MIT

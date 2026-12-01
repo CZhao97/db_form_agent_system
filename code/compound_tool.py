@@ -1,12 +1,27 @@
 from __future__ import annotations
 from typing import Optional, List, Dict, Any, Type
+from contextvars import ContextVar
+import re
 from pydantic import BaseModel, Field
 import logging
+import warnings
 
 try:
     import pubchempy as pcp
 except Exception:
     pcp = None
+
+try:
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="pkg_resources is deprecated as an API")
+        import pyopsin
+except Exception:
+    pyopsin = None
+
+try:
+    from py2opsin import py2opsin as py2opsin_convert
+except Exception:
+    py2opsin_convert = None
 
 try:
     from rdkit import Chem
@@ -27,6 +42,47 @@ except Exception:
 log = logging.getLogger("compound_agent")
 if not log.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+
+
+_OPSIN_INSTANCE = None
+_TARGET_COMPOUND_CVAR: ContextVar[Optional[str]] = ContextVar("TARGET_COMPOUND", default=None)
+
+
+def _normalize_name_for_match(value: str | None) -> str:
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"[^a-z0-9]+", "", value.lower())
+
+
+def _has_unbalanced_parentheses(value: str | None) -> bool:
+    if not isinstance(value, str):
+        return False
+    return value.count("(") != value.count(")")
+
+
+def _should_prefer_target_name(observed_name: str | None, target_name: str | None) -> bool:
+    if not isinstance(observed_name, str) or not observed_name.strip():
+        return True
+    if not isinstance(target_name, str) or not target_name.strip():
+        return False
+    observed = observed_name.strip()
+    target = target_name.strip()
+    if observed == target:
+        return False
+
+    observed_norm = _normalize_name_for_match(observed)
+    target_norm = _normalize_name_for_match(target)
+    if not observed_norm or not target_norm:
+        return False
+    if observed_norm == target_norm:
+        return False
+
+    # Guard against truncated / malformed aliases such as unmatched-parenthesis variants.
+    if _has_unbalanced_parentheses(observed):
+        return True
+    if len(observed_norm) >= 6 and observed_norm in target_norm:
+        return True
+    return False
 
 
 def safe_tool_wrapper(func):
@@ -60,6 +116,10 @@ class CompoundDatabaseTool(BaseTool):
     name: str = "compound_database"
     description: str = "Look up compound information from PubChem and analyze SMILES with RDKit (when available)."
     args_schema: Type[BaseModel] = CompoundDatabaseInput
+
+    @staticmethod
+    def set_target_compound(name: Optional[str]) -> None:
+        _TARGET_COMPOUND_CVAR.set(name.strip() if isinstance(name, str) else None)
 
     @safe_tool_wrapper
     def _run(self,
@@ -99,16 +159,25 @@ class CompoundDatabaseTool(BaseTool):
         if not any([compound_name, mass, formula, smiles]):
             return json.dumps({"error": True, "message": "Please provide at least one of: compound_name, mass, formula, or smiles."})
         
+        target_name = _TARGET_COMPOUND_CVAR.get()
+        if _should_prefer_target_name(compound_name, target_name):
+            log.info(
+                "CompoundDatabaseTool overriding malformed/truncated input '%s' with target '%s'",
+                compound_name,
+                target_name,
+            )
+            compound_name = target_name
+
         # [DEBUG] Log the tool invocation
         log.info(f"CompoundDatabaseTool called with: name='{compound_name}', mass={mass}, formula='{formula}', smiles='{smiles}'")
 
-        if not pcp and not smiles:
-            return json.dumps({"error": True, "message": "PubChemPy not installed and no SMILES provided. Install pubchempy or provide SMILES."})
+        if not pcp and not smiles and not compound_name:
+            return json.dumps({"error": True, "message": "PubChemPy not installed and no SMILES or compound_name provided. Install pubchempy or provide SMILES."})
 
         results: List[Dict[str, Any]] = []
 
         # --- Name search ---
-        if compound_name and pcp:
+        if compound_name:
             try:
                 results.extend(self._search_by_name(compound_name))
             except Exception as e:
@@ -180,8 +249,7 @@ class CompoundDatabaseTool(BaseTool):
         # harvest synonyms if present (only _search_by_name populates them)
         try:
             syn_set = {s for r in results for s in (r.get('synonyms') or []) if isinstance(s, str) and s.strip()}
-            # keep 50 max (User requested "all")
-            payload["synonyms"] = list(dict.fromkeys([s.strip() for s in syn_set]))[:50]
+            payload["synonyms"] = list(dict.fromkeys([s.strip() for s in syn_set]))
         except Exception:
             payload["synonyms"] = []
 
@@ -268,31 +336,98 @@ class CompoundDatabaseTool(BaseTool):
                 log.warning(f"RDKit analysis failed for SMILES: {e}")
         return out
 
+    def _get_opsin_instance(self):
+        global _OPSIN_INSTANCE
+        if _OPSIN_INSTANCE is not None:
+            return _OPSIN_INSTANCE
+        if pyopsin is None:
+            return None
+        try:
+            _OPSIN_INSTANCE = pyopsin.PyOpsin(exit_on_error=False)
+            return _OPSIN_INSTANCE
+        except Exception as e:
+            log.warning(f"pyopsin initialization failed: {e}")
+            return None
+
+    def _resolve_name_to_smiles_with_opsin(self, compound_name: str) -> Optional[str]:
+        opsin_instance = self._get_opsin_instance()
+        if opsin_instance is not None:
+            try:
+                smiles = opsin_instance.to_smiles_single(compound_name)
+                if smiles:
+                    return str(smiles)
+            except Exception as e:
+                log.warning(f"pyopsin name resolution failed for '{compound_name}': {e}")
+
+        if py2opsin_convert is not None:
+            try:
+                smiles = py2opsin_convert(compound_name)
+                if smiles:
+                    return str(smiles)
+            except Exception as e:
+                log.warning(f"py2opsin name resolution failed for '{compound_name}': {e}")
+
+        return None
+
+    def _build_opsin_candidate(self, compound_name: str, smiles_c: str) -> Dict[str, Any]:
+        formula = None
+        mass = None
+        if RDKIT_AVAILABLE:
+            try:
+                mol = Chem.MolFromSmiles(smiles_c)
+                if mol:
+                    formula = Chem.rdMolDescriptors.CalcMolFormula(mol)  # type: ignore[attr-defined]
+                    mass = round(Descriptors.MolWt(mol), 4)
+            except Exception as e:
+                log.warning(f"RDKit analysis failed for OPSIN-resolved SMILES '{smiles_c}': {e}")
+        return {
+            'name': compound_name,
+            'formula': formula,
+            'mass': mass,
+            'smiles': smiles_c,
+            'cid': None,
+            'synonyms': [],
+        }
+
     def _search_by_name(self, compound_name: str) -> List[Dict[str, Any]]:
         out: List[Dict[str, Any]] = []
-        if not pcp:
-            return out
-        try:
-            comps = pcp.get_compounds(compound_name, 'name', listkey_count=5)
-            for c in comps[:5]:
-                smiles_c = getattr(c, 'connectivity_smiles', None) or getattr(c, 'canonical_smiles', None)
-                mass = None
-                if smiles_c and RDKIT_AVAILABLE:
-                    try:
-                        mol = Chem.MolFromSmiles(smiles_c)
-                        mass = round(Descriptors.MolWt(mol), 4) if mol else None
-                    except Exception:
-                        mass = None
-                out.append({
-                    'name': getattr(c, 'iupac_name', None) or (c.synonyms[0] if getattr(c, 'synonyms', None) else compound_name),
-                    'formula': getattr(c, 'molecular_formula', None),
-                    'mass': mass,
-                    'smiles': smiles_c,
-                    'cid': getattr(c, 'cid', None),
-                    'synonyms': getattr(c, 'synonyms', None) or []
-                })
-        except Exception as e:
-            log.warning(f"PubChem name search failed: {e}")
+        if pcp:
+            try:
+                comps = pcp.get_compounds(compound_name, 'name', listkey_count=5)
+                for c in comps[:5]:
+                    smiles_c = getattr(c, 'connectivity_smiles', None) or getattr(c, 'canonical_smiles', None)
+                    resolved_name = getattr(c, 'iupac_name', None) or (c.synonyms[0] if getattr(c, 'synonyms', None) else compound_name)
+                    if not smiles_c:
+                        smiles_c = self._resolve_name_to_smiles_with_opsin(resolved_name) or self._resolve_name_to_smiles_with_opsin(compound_name)
+                    mass = None
+                    if smiles_c and RDKIT_AVAILABLE:
+                        try:
+                            mol = Chem.MolFromSmiles(smiles_c)
+                            mass = round(Descriptors.MolWt(mol), 4) if mol else None
+                        except Exception:
+                            mass = None
+                    out.append({
+                        'name': resolved_name,
+                        'formula': getattr(c, 'molecular_formula', None),
+                        'mass': mass,
+                        'smiles': smiles_c,
+                        'cid': getattr(c, 'cid', None),
+                        'synonyms': getattr(c, 'synonyms', None) or []
+                    })
+            except Exception as e:
+                log.warning(f"PubChem name search failed: {e}")
+
+        if not out:
+            smiles_c = self._resolve_name_to_smiles_with_opsin(compound_name)
+            if smiles_c:
+                pubchem_from_smiles = self._search_by_smiles(smiles_c)
+                if pubchem_from_smiles:
+                    for result in pubchem_from_smiles:
+                        if not result.get('name') or result.get('name') == 'SMILES-only':
+                            result['name'] = compound_name
+                    out.extend(pubchem_from_smiles)
+                else:
+                    out.append(self._build_opsin_candidate(compound_name, smiles_c))
         return out
 
     def _search_by_formula(self, formula: str) -> List[Dict[str, Any]]:

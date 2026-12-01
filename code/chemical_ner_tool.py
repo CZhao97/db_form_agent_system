@@ -805,7 +805,7 @@ class ChemicalNerInput(BaseModel):
     get_synonyms: bool = Field(False, description="If true, resolve MeSH→CID and fetch PubChem synonyms.")
     load_from_json: bool = Field(False, description="If true, treat 'texts' as file paths to JSON files and extract 'full_text' field from each.")
     load_from_folder: bool = Field(False, description="If true, treat 'texts[0]' as a folder path and load all JSON files from that directory.")
-    offline_index_path: Optional[str] = Field("/data/chen/GNPS_SIM/pmc_lancedb_index", description="Path to the offline LanceDB index. If provided, new results will be added to the DB.")
+    offline_index_path: Optional[str] = Field(None, description="Optional path to the offline LanceDB index. If provided, new results will be added to the DB.")
 
 class ChemicalNerTool(BaseTool):
     """
@@ -822,7 +822,7 @@ class ChemicalNerTool(BaseTool):
     args_schema: Type[BaseModel] = ChemicalNerInput
 
     # You can pass runtime parameters like email upon initialization
-    ncbi_email: str = "laozc@student.ubc.ca"  # Default email
+    ncbi_email: str = os.environ.get("NCBI_EMAIL", "db-curator@example.org")
     ncbi_tool: str = "flair_nen_to_synonyms_agent_tool"
 
     @classmethod
@@ -835,9 +835,9 @@ class ChemicalNerTool(BaseTool):
         """Get the current session directory."""
         return _session_dir_var.get()
 
-    def __init__(self, ncbi_email: str = "laozc@student.ubc.ca", **data):
+    def __init__(self, ncbi_email: Optional[str] = None, **data):
         super().__init__(**data)
-        self.ncbi_email = ncbi_email
+        self.ncbi_email = ncbi_email or os.environ.get("NCBI_EMAIL", "db-curator@example.org")
         self.ncbi_tool = "flair_nen_to_synonyms_agent_tool"
 
     def _load_texts_from_json_files(self, file_paths: List[str]) -> List[Dict[str, str]]:
@@ -916,7 +916,7 @@ class ChemicalNerTool(BaseTool):
         load_from_json: bool = False,
         load_from_folder: bool = False,
         config: Optional[RunnableConfig] = None,
-        offline_index_path: Optional[str] = "/data/chen/GNPS_SIM/pmc_lancedb_index",
+        offline_index_path: Optional[str] = None,
         **kwargs
     ) -> str:
         """The core logic of the tool."""
@@ -1287,7 +1287,7 @@ class ChemicalNerTool(BaseTool):
 # -------------------- END OF TOOL DEFINITION --------------------
 def _filter_relevant_sections(text: str) -> str:
     """
-    If text contains 'Results' or 'Discussion' sections (marked by '## '),
+    If text contains Results/Discussion/Method-like sections (marked by '## '),
     return only those sections. Otherwise return full text.
     """
     if not text:
@@ -1302,8 +1302,16 @@ def _filter_relevant_sections(text: str) -> str:
         stripped = line.strip()
         if stripped.startswith("## "):
             title = stripped[3:].lower()
-            # Check for keywords
-            if "result" in title or "discus" in title:
+            # Prefer sections most likely to contain extracted compounds or
+            # the analytical context needed to interpret them. Fall back to the
+            # full text if none of these headings are present.
+            if (
+                "result" in title
+                or "discus" in title
+                or "method" in title
+                or "materials" in title
+                or "experimental" in title
+            ):
                 in_relevant_section = True
                 found_any_relevant = True
                 relevant_parts.append(line)
@@ -1315,5 +1323,4 @@ def _filter_relevant_sections(text: str) -> str:
     if found_any_relevant:
         return "\n".join(relevant_parts)
     return text
-
 

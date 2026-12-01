@@ -1,0 +1,13 @@
+{
+  "final_definition": "A disinfection byproduct (DBP) is a specific chemical compound formed during a water disinfection or oxidation process when disinfectants or oxidants (for example, chlorine, chloramines, ozone, chlorine dioxide, bromine, iodine, or UV/advanced oxidation) react with naturally occurring or anthropogenic precursors in real or simulated water matrices, with primary evidence attributing the compound's formation to that treatment process.",
+  "inclusion_criteria": [
+    "Specific chemical entity with unambiguous identity (not a generic class name or uncharacterized mixture).",
+    "Formed during a water disinfection or oxidation treatment process via reaction of a disinfectant/oxidant with organic or inorganic precursors.",
+    "Observed in real or simulated water matrices with direct evidence attributing formation to the disinfection/oxidation process."
+  ],
+  "exclusion_criteria": [
+    "Precursor or source-water contaminant present prior to disinfection without evidence of formation during treatment.",
+    "Non-water industrial synthesis or purely computational prediction without empirical formation evidence in water treatment."
+  ],
+  "verification_query_template": "According to the topic definition and rubric, decide whether '{compound}' is an experimentally supported disinfection byproduct (DBP)."
+}

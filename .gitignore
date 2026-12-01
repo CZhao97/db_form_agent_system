@@ -1,13 +1,20 @@
-# Sensitive directories
+# Secrets and local credentials (never commit)
+.env
+.env.*
+!.env.example
 keys/
-log/
+config.json
+*.key
+*.pem
 
-# Python cache and bytecode
+# Python caches, environments, and packaging artifacts
 __pycache__/
 *.py[cod]
 *$py.class
-
-# Distribution / packaging
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 .Python
 build/
 develop-eggs/
@@ -24,43 +31,87 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-
-# Environment variables
-.env
 .venv
+.venv*/
 env/
 venv/
 
-# Database files
+# Runtime outputs, caches, databases, and logs
+.cache/
+runs/
+local_runs/
+searching_results/
+code/searching_results/
+results
+results/
+checkpoints
+data
+data/
+logs/
+log/
+*.log
+*.pid
+nohup*.out
 *.db
 *.db-shm
 *.db-wal
+figures/output/
+pmc_bulk_data/
+pmc_extracted_text/
+pmc_lancedb_index/
 
-# Log files (specific extensions)
-*.log
+# Local research / manuscript working directories (archived separately on Zenodo)
+deliverables/
+manuscript/
+revision_eval/
+public_release/
+backfill_results_parquet/
+figure1_blender/
+figure1_blender_3d/
+instrumentation/
+spectrum_icl/
+zip/
+.codex
+project_cleanup_manifest_*.txt
+restart_remaining_*.sh
+run_refinement.py
 reflection_*.txt
+sample.txt
 agent/
 
-# IDE files
+# Legacy exploratory notebooks/scripts kept locally but excluded from public git tracking
+notebooks/*
+!notebooks/e2e_agent_v2.py
+!notebooks/ner_results_viewer.py
+
+scripts/*
+!scripts/evaluate_generic_downstream.py
+!scripts/run_upper_topics.py
+
+code/searching_tool_back.py
+prompts/upper_stream_agent_test.md
+docs/candidate_reduction_methodology.md
+docs/ner_vs_llm_section_*.md
+docs/pipeline_architecture_v2.md
+
+# Reproducible LaTeX & office review intermediates
+*.aux
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.toc
+texput.*
+*.pdf
+*.xlsx
+*.docx
+*.pptx
+*.tif
+*.tiff
+
+# OS & editor files
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS files
 .DS_Store
-backfill_results_parquet/
 Thumbs.db
-
-
-sample.txt
-data
-searching_results
-
-*.csv
-*.log
-*.json
-
-docs/
-logs/
-results/

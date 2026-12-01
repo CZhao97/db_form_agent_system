@@ -1,0 +1,98 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "db-curator"
+version = "1.0.0"
+description = "DB-Curator: on-demand scientific database construction through rubric-guided deep research."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Chen Zhao" },
+  { name = "Botao Liu" },
+  { name = "Xiaoxiao Li" },
+  { name = "Tao Huan" },
+]
+keywords = [
+  "scientific database construction",
+  "multi-agent systems",
+  "deep research",
+  "literature mining",
+  "chemistry",
+  "metabolomics",
+]
+dependencies = [
+  "langgraph>=0.2",
+  "langchain>=0.3",
+  "langchain-core>=0.3",
+  "langchain-community>=0.3",
+  "langchain-openai>=0.2",
+  "langchain-text-splitters>=0.3",
+  "pydantic>=2.0",
+  "python-dotenv>=1.0",
+  "requests>=2.31",
+  "urllib3>=2.0",
+  "beautifulsoup4>=4.12",
+  "biopython>=1.83",
+  "pypdf>=4.0",
+  "pdfminer.six>=20231228",
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "scikit-learn>=1.4",
+  "rank-bm25>=0.2.2",
+  "tqdm>=4.66",
+  "pubchempy>=1.0.4",
+]
+
+[project.optional-dependencies]
+retrieval = [
+  "faiss-cpu>=1.8",
+  "sentence-transformers>=2.7",
+  "docling>=2.0",
+  "opendataloader-pdf",
+]
+ner = [
+  "flair>=0.13",
+  "torch>=2.1",
+  "transformers>=4.38",
+  "rdkit>=2023.9",
+  "py2opsin>=1.0",
+]
+offline = [
+  "lancedb>=0.10",
+  "pyarrow>=15.0",
+  "apsw>=3.45",
+]
+demo = [
+  "fastapi>=0.111",
+  "uvicorn>=0.30",
+]
+figures = [
+  "matplotlib>=3.8",
+  "seaborn>=0.13",
+  "rdkit>=2023.9",
+  "openpyxl>=3.1",
+]
+dev = [
+  "pytest>=8.0",
+]
+all = [
+  "db-curator[retrieval,ner,offline,demo,figures,dev]",
+]
+
+[project.scripts]
+db-curator = "db_curator:main"
+
+[project.urls]
+Homepage = "https://github.com/CZhao97/db_form_agent_system"
+Repository = "https://github.com/CZhao97/db_form_agent_system"
+Data = "https://doi.org/10.5281/zenodo.24126210"
+
+[tool.setuptools]
+py-modules = ["db_curator"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "code"]
